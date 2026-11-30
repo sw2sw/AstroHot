@@ -20,7 +20,7 @@ type Step = "shared" | "prefilter" | "score" | "understand" | "summarize" | "str
 interface Req { step: Step; marker: string; system: string }
 const requests: Req[] = [];
 
-const MARKERS = ["ASTRO", "AIONLY", "BOTH", "NONE", "HOLD", "PLAIN", "NOEVIDENCE", ...relevanceCases.map((c) => c.marker)];
+const MARKERS = ["ASTRO", "AIONLY", "BOTH", "NONE", "HOLD", "PLAIN", "NOEVIDENCE", "CASEQUOTE", ...relevanceCases.map((c) => c.marker)];
 const sharedAnswers: Record<string, unknown> = {
   ASTRO: { astronomy: "PASS", ai4s: "BLOCK", reason: "天文观测结果" },
   AIONLY: { astronomy: "BLOCK", ai4s: "PASS", reason: "AI 辅助数学证明", ai4sEvidence: { kind: "research", role: "primary", scope: "single", titleAligned: true, quote: "A neural prover established a bound for polynomial roots.", aiMethod: "neural prover", researchTask: "polynomial roots" } },
@@ -188,6 +188,31 @@ test("a bare shared AI4S PASS holds without buying downstream analysis", async (
   assert.deepEqual(calls("NOEVIDENCE"), ["shared"]);
   await analyzeArticle(id);
   assert.deepEqual(calls("NOEVIDENCE"), ["shared"], "held response is reused, not paid again");
+});
+
+test("initial quote case restoration is stored separately from original evidence and receipt", async () => {
+  const quote = "The team used NeuralNet to measure BRCA1 expression.";
+  const sourceQuote = "the team used NeuralNet to measure BRCA1 expression.";
+  const evidence = { kind: "research", role: "primary", scope: "single", titleAligned: true,
+    quote, aiMethod: "NeuralNet", researchTask: "BRCA1 expression" };
+  sharedAnswers.CASEQUOTE = { astronomy: "BLOCK", ai4s: "PASS", reason: "synthetic candidate", ai4sEvidence: evidence };
+  const id = await article("CASEQUOTE", SHARED_SOURCE, `Results: ${sourceQuote}`);
+  const res = await analyzeArticle(id);
+  assert.equal(res!.output!.relevance, "pass");
+  const row = await analysisRow(id);
+  assert.deepEqual(row.output.sharedPrefilter.ai4sEvidence, evidence);
+  assert.deepEqual(row.output.sharedPrefilter.ai4sNormalization, {
+    reason: "initial-ascii-case-restored", quote: sourceQuote,
+  });
+  const receipts = await sql<{ id: number; response: any }[]>`SELECT id, response FROM receipts WHERE id IN ${sql(res!.receiptIds)}`;
+  const shared = receipts.find((r) => r.response?.choices?.[0]?.message?.content?.includes("synthetic candidate"));
+  assert.ok(shared, "original shared-prefilter receipt retained");
+  assert.deepEqual(JSON.parse(shared.response.choices[0].message.content).ai4sEvidence, evidence);
+  const originalResponse = shared.response;
+  const count = calls("CASEQUOTE").length;
+  await analyzeArticle(id);
+  assert.equal(calls("CASEQUOTE").length, count, "no additional request on receipt reuse");
+  assert.deepEqual((await sql`SELECT response FROM receipts WHERE id = ${shared.id}`)[0]!.response, originalResponse);
 });
 
 for (const c of relevanceCases) test(`shared same-request guard: ${c.title}`, async () => {
