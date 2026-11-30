@@ -27,7 +27,7 @@ import {
   type IdentityGuard,
 } from "./writing.ts";
 import { CATEGORY_GUIDE, CATEGORY_TAGS, ENTITIES, ENTITY_TAGS, ITEM_TYPES, normalizeTags, TOPIC_TAGS } from "./vocabulary.ts";
-import { validateAi4sPass } from "./ai4s-relevance.ts";
+import { normalizeAi4sPass, type Ai4sQuoteNormalization } from "./ai4s-relevance.ts";
 import { newsImageAttribution } from "./image-attribution.ts";
 import { reviewFirstImage, type ImageReview } from "./image-review.ts";
 import { promptText, promptVersion } from "./prompts.ts";
@@ -161,6 +161,7 @@ export interface SharedPrefilterResult {
   astronomy: SharedLabel;
   ai4s: SharedLabel;
   ai4sEvidence?: unknown;
+  ai4sNormalization?: Ai4sQuoteNormalization;
   reason: string;
   model: string;
   receiptId: number;
@@ -465,10 +466,12 @@ async function runSharedPrefilter(a: AnalyzeInputArticle, opts: StepOpts): Promi
   });
   const missing = missingEvidence(a);
   const settle = (label: SharedLabel): SharedLabel => (label === "BLOCK" && missing ? "UNKNOWN" : label);
+  const grounded = res.data.ai4s === "PASS" ? normalizeAi4sPass(res.data.ai4sEvidence, prefilterUser(a)) : null;
   return {
     astronomy: settle(res.data.astronomy),
-    ai4s: res.data.ai4s === "PASS" ? validateAi4sPass(res.data.ai4sEvidence, prefilterUser(a)) : settle(res.data.ai4s),
+    ai4s: grounded?.result ?? settle(res.data.ai4s),
     ai4sEvidence: res.data.ai4sEvidence, reason: res.data.reason,
+    ...(grounded?.normalization ? { ai4sNormalization: grounded.normalization } : {}),
     model: res.model, receiptId: res.receiptId, reused: res.reused, version: SHARED_PREFILTER_VERSION,
   };
 }
@@ -858,7 +861,9 @@ export function normalizeAnalysis(run: AnalysisRun, contentScope = "astro") {
     // What the shared prefilter decided, kept with the judgement so the route is auditable even when
     // the row's primary column later changes.
     sharedPrefilter: run.shared
-      ? { astronomy: run.shared.astronomy, ai4s: run.shared.ai4s, ai4sEvidence: run.shared.ai4sEvidence, reason: run.shared.reason, version: run.shared.version }
+      ? { astronomy: run.shared.astronomy, ai4s: run.shared.ai4s, ai4sEvidence: run.shared.ai4sEvidence,
+        ...(run.shared.ai4sNormalization ? { ai4sNormalization: run.shared.ai4sNormalization } : {}),
+        reason: run.shared.reason, version: run.shared.version }
       : null,
     // The grounded conference notice (or null). It is projected into its own tables; it never adds a
     // selection score, a cross-listing or a second model call.
