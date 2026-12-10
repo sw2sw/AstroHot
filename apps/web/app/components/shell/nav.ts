@@ -16,6 +16,8 @@ export interface NavItem {
   changelog?: boolean;
   /** Resource routes require document navigation. */
   reloadDocument?: boolean;
+  /** Resolve the independent science topics link from root loader data. */
+  scienceTopics?: boolean;
 }
 
 export const SIDEBAR: Array<{ title: string; items: NavItem[] }> = [
@@ -30,7 +32,7 @@ export const SIDEBAR: Array<{ title: string; items: NavItem[] }> = [
       { to: "/arxiv", label: "arXiv 候选", icon: IconDoc },
       { to: "/imagery", label: "天文影像", icon: IconGrid },
       { to: "/calendar", label: "天象日历", icon: IconGrid },
-      { to: "/nobel", label: "诺贝尔奖 2026", icon: IconGrid, reloadDocument: true },
+      { to: "/nobel", label: "科学专题", icon: IconGrid, scienceTopics: true, reloadDocument: true },
       { to: "/topics", label: "主题", icon: IconGrid },
       { to: "/starred", label: "收藏", icon: IconBookmark },
     ],

@@ -19,6 +19,7 @@ import { rememberPage, THEME_BOOT_SCRIPT, useThemeSync } from "./lib/local-state
 import { apiGet } from "./lib/api.server";
 import { useHydratedFlag } from "./lib/hydration";
 import { titled } from "./lib/seo";
+import { scienceTopicsUrl } from "./lib/science-topics";
 
 export const links: Route.LinksFunction = () => [
   { rel: "icon", href: "/favicon.ico", sizes: "any" },
@@ -29,10 +30,12 @@ export const links: Route.LinksFunction = () => [
 ];
 
 export async function loader({ request }: Route.LoaderArgs) {
+  const topicsUrl = scienceTopicsUrl();
   try {
-    return await apiGet<SiteMeta>("/api/site/meta", { signal: request.signal });
+    const meta = await apiGet<SiteMeta>("/api/site/meta", { signal: request.signal });
+    return { ...meta, scienceTopicsUrl: topicsUrl };
   } catch {
-    return { changelogVersion: null };
+    return { changelogVersion: null, scienceTopicsUrl: topicsUrl };
   }
 }
 
