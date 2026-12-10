@@ -26,12 +26,12 @@ export function meta() {
  * "我的", the phone's last tab (the address stays /more): this browser's bookmarks and appearance first,
  * then the tools, then the site's own pages.
  */
-type Row = { to: string; label: string; icon: ReactNode; detail?: ReactNode; reloadDocument?: boolean };
+type Row = { to: string; label: string; icon: ReactNode; detail?: ReactNode; reloadDocument?: boolean; scienceTopics?: boolean };
 
 const TOOLS: Row[] = [
   { to: "/ai4s", label: "AI4S 科研", icon: <IconSparkles size={20} /> },
   { to: "/conferences", label: "学术会议", icon: <IconGrid size={20} /> },
-  { to: "/nobel", label: "诺贝尔奖 2026", icon: <IconSparkles size={20} />, reloadDocument: true },
+  { to: "/nobel", label: "科学专题", icon: <IconGrid size={20} />, scienceTopics: true, reloadDocument: true },
   { to: "/arxiv", label: "arXiv 候选", icon: <IconGrid size={20} /> },
   { to: "/calendar", label: "天象日历", icon: <IconGrid size={20} />, detail: "合成示例" },
   { to: "/imagery", label: "天文影像", icon: <IconGrid size={20} />, detail: "APOD · 生日宇宙" },
@@ -89,7 +89,7 @@ export default function MorePage() {
         </Group>
         <Group title="工具与入口">
           {TOOLS.map((r) => (
-            <RowLink key={r.to} row={r} />
+            <RowLink key={r.to} row={r.scienceTopics ? { ...r, to: root?.scienceTopicsUrl ?? r.to } : r} />
           ))}
         </Group>
         <Group title="关于">

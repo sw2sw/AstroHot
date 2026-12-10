@@ -68,16 +68,26 @@ test("public Nobel demo component stays synthetic after the homepage entry chang
   assert.match(html, /非真实获奖信息/);
 });
 
-test("desktop sidebar and phone more page expose navigation to the topic", async () => {
+test("desktop sidebar and phone more page expose the science topics entry", async () => {
   const { SIDEBAR } = await vite.ssrLoadModule("/app/components/shell/nav.ts") as typeof import("../app/components/shell/nav");
-  assert.equal(SIDEBAR.flatMap(s => s.items).find(i => i.to === "/nobel")?.reloadDocument, true);
+  const entry = SIDEBAR.flatMap(s => s.items).find(i => i.scienceTopics);
+  assert.equal(entry?.label, "科学专题");
+  assert.equal(entry?.to, "/nobel");
+  assert.equal(entry?.reloadDocument, true);
   const { Sidebar } = await vite.ssrLoadModule("/app/components/shell/Sidebar.tsx");
   const { default: More } = await vite.ssrLoadModule("/app/routes/more.tsx");
   for (const Component of [Sidebar, More]) {
-    const router = createMemoryRouter([{ id: "root", path: "/", element: createElement(Component, { changelogVersion: null }) }]);
-    const html = renderToStaticMarkup(createElement(RouterProvider, { router }));
-    assert.match(html, /href="\/nobel"/);
-    assert.match(html, /诺贝尔奖 2026/);
+    for (const configured of [null, "https://topics.example.com/science/"]) {
+      const rootData = { changelogVersion: null, scienceTopicsUrl: configured };
+      const router = createMemoryRouter([
+        { id: "root", path: "/", loader: () => rootData, element: createElement(Component, { changelogVersion: null }) },
+      ], { hydrationData: { loaderData: { root: rootData } } });
+      const html = renderToStaticMarkup(createElement(RouterProvider, { router }));
+      assert.ok(html.includes(`href="${configured ?? "/nobel"}"`));
+      assert.match(html, /科学专题/);
+      assert.doesNotMatch(html, /诺贝尔奖 2026/);
+      router.dispose();
+    }
   }
 });
 

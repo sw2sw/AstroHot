@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { Link, useLocation, useRouteLoaderData } from "react-router";
+import type { loader as rootLoader } from "../../root";
 import { SITE } from "@aihot/industry/site";
 import { Wordmark } from "../Logo";
 import { useChangelogSeen } from "../../lib/local-state";
@@ -17,11 +18,12 @@ export function useChangelogDot(latestVersion: string | null): boolean {
 
 function SideLink({ item, dot }: { item: NavItem; dot: boolean }) {
   const { pathname } = useLocation();
+  const root = useRouteLoaderData<typeof rootLoader>("root");
   const isActive = sidebarIsActive(item, pathname);
   const Icon = item.icon;
   return (
     <Link
-      to={item.to}
+      to={item.scienceTopics ? root?.scienceTopicsUrl ?? item.to : item.to}
       reloadDocument={item.reloadDocument}
       prefetch={item.reloadDocument ? undefined : "intent"}
       aria-current={isActive ? "page" : undefined}
